@@ -1,14 +1,30 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'models/calculator_model.dart';
 import 'controllers/calculator_controller.dart';
+import 'views/converter_screen.dart';
+import 'controllers/history_controller.dart';
+import 'views/history_screen.dart';
 
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-void main() {
-  runApp(const CalculatorApp());
+  // ✅ vajalik desktopi jaoks (Windows/Linux/macOS), et SQLite päriselt töötaks
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+
+  runApp(CalculatorApp());
 }
 
 class CalculatorApp extends StatelessWidget {
-  const CalculatorApp({super.key});
+  CalculatorApp({super.key});
+
+  final HistoryController historyController = HistoryController();
 
   @override
   Widget build(BuildContext context) {
@@ -25,13 +41,19 @@ class CalculatorApp extends StatelessWidget {
           bodyMedium: TextStyle(color: Colors.white),
         ),
       ),
-      home: const CalculatorScreen(),
+      routes: {
+        '/converter': (_) => const ConverterScreen(),
+        '/history': (_) => HistoryScreen(historyController: historyController),
+      },
+      home: CalculatorScreen(historyController: historyController),
     );
   }
 }
 
 class CalculatorScreen extends StatefulWidget {
-  const CalculatorScreen({super.key});
+  final HistoryController historyController;
+
+  const CalculatorScreen({super.key, required this.historyController});
 
   @override
   State<CalculatorScreen> createState() => _CalculatorScreenState();
@@ -43,12 +65,28 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = CalculatorController(CalculatorModel());
+    _controller =
+        CalculatorController(CalculatorModel(), widget.historyController);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Calculator'),
+        actions: [
+          IconButton(
+            tooltip: 'Km → Mile',
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: () => Navigator.pushNamed(context, '/converter'),
+          ),
+          IconButton(
+            tooltip: 'History',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.pushNamed(context, '/history'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // DISPLAY

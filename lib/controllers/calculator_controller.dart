@@ -1,11 +1,13 @@
 // lib/controllers/calculator_controller.dart
 import '../models/calculator_model.dart';
+import 'history_controller.dart';
 
 class CalculatorController {
   final CalculatorModel model;
+  final HistoryController historyController;
   bool _isTypingSecondOperand = false;
 
-  CalculatorController(this.model);
+  CalculatorController(this.model, this.historyController);
 
   String get display => model.display;
 
@@ -90,8 +92,16 @@ class CalculatorController {
         return;
     }
 
-    model.display = _formatResult(result);
-    _resetState();
+    final resultText = _formatResult(result);
+
+    final line =
+        '${_formatOperand(first)} ${op} ${_formatOperand(second)} = $resultText';
+
+    model.display = resultText;          // ✅ jääb alles (kuvab tulemuse)
+    historyController.addLine(line);     // ✅ salvestab history-sse
+
+    _resetState();                       // ✅ resetib operatori jne
+
   }
 
   void _resetState() {
@@ -106,4 +116,10 @@ class CalculatorController {
     }
     return value.toString();
   }
+
+  String _formatOperand(double v) {
+    if (v % 1 == 0) return v.toInt().toString();
+    return v.toString();
+  }
+
 }
