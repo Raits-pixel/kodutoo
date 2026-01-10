@@ -1,125 +1,164 @@
-// lib/controllers/calculator_controller.dart
 import '../models/calculator_model.dart';
 import 'history_controller.dart';
 
 class CalculatorController {
   final CalculatorModel model;
   final HistoryController historyController;
-  bool _isTypingSecondOperand = false;
 
   CalculatorController(this.model, this.historyController);
 
   String get display => model.display;
 
-  void input(String value) {
+  /// NB! nüüd async, sest Firestore write on async
+  Future<void> input(String value) async {
     if (value == 'AC') {
       _clear();
-    } else if (value == '.') {
-      _appendDecimal();
-    } else if (_isDigit(value)) {
-      _appendDigit(value);
-    } else if (_isOperator(value)) {
-      _setOperator(value);
     } else if (value == '=') {
-      _calculate();
+      await _evaluate();
+    } else {
+      _append(value);
     }
   }
 
-  bool _isDigit(String v) => RegExp(r'^[0-9]$').hasMatch(v);
+  void _clear() {
+    model.expression = '';
+    model.display = '0';
+  }
+
+  void _append(String value) {
+    if (_isOperator(value)) {
+      if (model.expression.isEmpty) return;
+
+      final last = model.expression[model.expression.length - 1];
+      if (_isOperator(last)) return;
+    }
+
+    model.expression += value;
+    model.display = model.expression;
+  }
 
   bool _isOperator(String v) =>
       v == '+' || v == '−' || v == '×' || v == '÷';
 
-  void _clear() {
-    model.display = '0';
-    model.firstOperand = null;
-    model.operatorSymbol = null;
-    _isTypingSecondOperand = false;
-  }
+  /// -------------------------
+  /// EVALUATE + SAVE TO FIRESTORE
+  /// -------------------------
+  Future<void> _evaluate() async {
+    if (model.expression.isEmpty) return;
 
-  void _appendDigit(String digit) {
-    if (model.display == '0' || _isTypingSecondOperand && model.display == '0') {
-      model.display = digit;
-    } else {
-      model.display += digit;
+    try {
+      final originalExpr = model.expression;
+
+      final expr = originalExpr
+          .replaceAll('×', '*')
+          .replaceAll('÷', '/')
+          .replaceAll('−', '-');
+
+      final result = _calculate(expr);
+      final resultText = _format(result);
+
+      // 🔥 SALVESTUS FIRESTORE'I
+      await historyController.add(
+        '$originalExpr = $resultText',
+      );
+
+      model.expression = resultText;
+      model.display = resultText;
+    } catch (e) {
+      model.display = 'Error';
+      model.expression = '';
     }
   }
 
-  void _appendDecimal() {
-    if (!model.display.contains('.')) {
-      model.display += '.';
-    }
+  // -------------------------
+  // Expression evaluator
+  // -------------------------
+
+  double _calculate(String expr) {
+    final tokens = _tokenize(expr);
+    final rpn = _toRpn(tokens);
+    return _evalRpn(rpn);
   }
 
-  void _setOperator(String op) {
-    model.firstOperand = double.tryParse(model.display) ?? 0;
-    model.operatorSymbol = op;
-    _isTypingSecondOperand = true;
-    model.display = '0';
-  }
+  List<String> _tokenize(String expr) {
+    final tokens = <String>[];
+    var buffer = '';
 
-  void _calculate() {
-    if (!_isTypingSecondOperand ||
-        model.firstOperand == null ||
-        model.operatorSymbol == null) {
-      return;
-    }
-
-    final second = double.tryParse(model.display) ?? 0;
-    final first = model.firstOperand!;
-    final op = model.operatorSymbol!;
-    double result;
-
-    switch (op) {
-      case '+':
-        result = first + second;
-        break;
-      case '−':
-        result = first - second;
-        break;
-      case '×':
-        result = first * second;
-        break;
-      case '÷':
-        if (second == 0) {
-          model.display = 'Error';
-          _resetState();
-          return;
+    for (final c in expr.split('')) {
+      if ('+-*/'.contains(c)) {
+        if (buffer.isNotEmpty) {
+          tokens.add(buffer);
+          buffer = '';
         }
-        result = first / second;
-        break;
-      default:
-        return;
+        tokens.add(c);
+      } else {
+        buffer += c;
+      }
     }
 
-    final resultText = _formatResult(result);
-
-    final line =
-        '${_formatOperand(first)} ${op} ${_formatOperand(second)} = $resultText';
-
-    model.display = resultText;          // ✅ jääb alles (kuvab tulemuse)
-    historyController.addLine(line);     // ✅ salvestab history-sse
-
-    _resetState();                       // ✅ resetib operatori jne
-
+    if (buffer.isNotEmpty) tokens.add(buffer);
+    return tokens;
   }
 
-  void _resetState() {
-    model.firstOperand = null;
-    model.operatorSymbol = null;
-    _isTypingSecondOperand = false;
-  }
+  List<String> _toRpn(List<String> tokens) {
+    final output = <String>[];
+    final ops = <String>[];
 
-  String _formatResult(double value) {
-    if (value % 1 == 0) {
-      return value.toInt().toString();
+    int prec(String op) => (op == '+' || op == '-') ? 1 : 2;
+
+    for (final t in tokens) {
+      if (!_isMathOperator(t)) {
+        output.add(t);
+      } else {
+        while (ops.isNotEmpty && prec(ops.last) >= prec(t)) {
+          output.add(ops.removeLast());
+        }
+        ops.add(t);
+      }
     }
-    return value.toString();
+
+    while (ops.isNotEmpty) {
+      output.add(ops.removeLast());
+    }
+
+    return output;
   }
 
-  String _formatOperand(double v) {
+  double _evalRpn(List<String> rpn) {
+    final stack = <double>[];
+
+    for (final t in rpn) {
+      if (!_isMathOperator(t)) {
+        stack.add(double.parse(t));
+      } else {
+        final b = stack.removeLast();
+        final a = stack.removeLast();
+
+        switch (t) {
+          case '+':
+            stack.add(a + b);
+            break;
+          case '-':
+            stack.add(a - b);
+            break;
+          case '*':
+            stack.add(a * b);
+            break;
+          case '/':
+            stack.add(a / b);
+            break;
+        }
+      }
+    }
+
+    return stack.single;
+  }
+
+  bool _isMathOperator(String v) =>
+      v == '+' || v == '-' || v == '*' || v == '/';
+
+  String _format(double v) {
     if (v % 1 == 0) return v.toInt().toString();
     return v.toString();
   }
-
 }

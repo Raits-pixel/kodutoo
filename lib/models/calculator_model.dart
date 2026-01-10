@@ -1,12 +1,9 @@
-// lib/models/calculator_model.dart
 class CalculatorModel {
+  String expression; // nt "5+6/2"
   String display;
-  double? firstOperand;
-  String? operatorSymbol;
 
   CalculatorModel({
+    this.expression = '',
     this.display = '0',
-    this.firstOperand,
-    this.operatorSymbol,
   });
 }

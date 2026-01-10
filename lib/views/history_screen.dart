@@ -17,13 +17,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    _future = widget.historyController.loadHistory();
+    _reload();
   }
 
   void _reload() {
-    setState(() {
-      _future = widget.historyController.loadHistory();
-    });
+    _future = widget.historyController.getAll();
   }
 
   @override
@@ -31,30 +29,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('History'),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
-          onPressed: () => Navigator.pop(context),
-        ),
         actions: [
           IconButton(
             tooltip: 'Clear history',
             icon: const Icon(Icons.delete_forever),
             onPressed: () async {
-              await widget.historyController.clearAll();
-              _reload();
+              await widget.historyController.clear();
+              setState(_reload);
             },
           ),
         ],
       ),
       body: FutureBuilder<List<HistoryEntry>>(
         future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Error: ${snap.error}'),
+            );
+          }
+          if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? [];
+          final items = snap.data!;
           if (items.isEmpty) {
             return const Center(child: Text('No history yet.'));
           }
@@ -67,14 +65,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               return ListTile(
                 title: Text(e.line),
                 subtitle: Text(e.createdAt),
-                trailing: e.id == null
-                    ? null
-                    : IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.close),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete),
                   onPressed: () async {
-                    await widget.historyController.deleteEntry(e.id!);
-                    _reload();
+                    await widget.historyController.delete(e);
+                    setState(_reload);
                   },
                 ),
               );

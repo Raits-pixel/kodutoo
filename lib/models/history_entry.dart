@@ -1,23 +1,27 @@
 class HistoryEntry {
-  final int? id;
-  final String line;       // nt "4 × 5 = 20"
-  final String createdAt;  // nt "2025-12-15 14:30"
+  final String? id; // Firestore doc id
+  final String line;
+  final String createdAt; // ISO string või inimloetav
 
   HistoryEntry({
-    this.id,
+    required this.id,
     required this.line,
     required this.createdAt,
   });
 
-  Map<String, Object?> toMap() => {
-    'id': id,
+  Map<String, dynamic> toMap() => {
     'line': line,
     'created_at': createdAt,
   };
 
-  static HistoryEntry fromMap(Map<String, Object?> map) => HistoryEntry(
-    id: map['id'] as int?,
-    line: map['line'] as String,
-    createdAt: map['created_at'] as String,
-  );
+  factory HistoryEntry.fromFirestore({
+    required String id,
+    required Map<String, dynamic> data,
+  }) {
+    return HistoryEntry(
+      id: id,
+      line: (data['line'] ?? '') as String,
+      createdAt: (data['created_at'] ?? '') as String,
+    );
+  }
 }

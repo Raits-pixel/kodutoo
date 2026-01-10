@@ -1,21 +1,25 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'firebase_options.dart';
 
 import 'models/calculator_model.dart';
 import 'controllers/calculator_controller.dart';
-import 'views/converter_screen.dart';
 import 'controllers/history_controller.dart';
+import 'views/converter_screen.dart';
 import 'views/history_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ✅ vajalik desktopi jaoks (Windows/Linux/macOS), et SQLite päriselt töötaks
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // anon login (reeglite + uid jaoks)
+  if (FirebaseAuth.instance.currentUser == null) {
+    await FirebaseAuth.instance.signInAnonymously();
   }
 
   runApp(CalculatorApp());
@@ -65,8 +69,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   void initState() {
     super.initState();
-    _controller =
-        CalculatorController(CalculatorModel(), widget.historyController);
+    _controller = CalculatorController(
+      CalculatorModel(),
+      widget.historyController,
+    );
   }
 
   @override
@@ -148,11 +154,11 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                onPressed: () {
-                  setState(() {
-                    _controller.input(label);
-                  });
-                },
+                  onPressed: () async {
+                    await _controller.input(label);
+                    setState(() {});
+                  },
+
                 child: Text(
                   label,
                   style: const TextStyle(fontSize: 22),

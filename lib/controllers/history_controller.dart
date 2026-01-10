@@ -1,32 +1,24 @@
 import '../models/history_entry.dart';
-import '../services/history_db.dart';
+import '../services/history_firestore.dart';
 
 class HistoryController {
-  final HistoryDb _db = HistoryDb.instance;
+  final HistoryFirestoreService _fs = HistoryFirestoreService();
 
-  Future<List<HistoryEntry>> loadHistory() async {
-    return _db.getAll();
+  Future<void> add(String line) async {
+    await _fs.addLine(line);
   }
 
-  Future<void> addLine(String line) async {
-    final entry = HistoryEntry(
-      line: line,
-      createdAt: _nowString(),
-    );
-    await _db.insert(entry);
+  Future<List<HistoryEntry>> getAll() async {
+    return _fs.getAll();
   }
 
-  Future<void> clearAll() async {
-    await _db.clear();
+  Future<void> clear() async {
+    await _fs.clear();
   }
 
-  Future<void> deleteEntry(int id) async {
-    await _db.deleteById(id);
-  }
-
-  String _nowString() {
-    final dt = DateTime.now();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  Future<void> delete(HistoryEntry entry) async {
+    final id = entry.id;
+    if (id == null) return; // kui mingil põhjusel pole id-d
+    await _fs.deleteByDocId(id);
   }
 }

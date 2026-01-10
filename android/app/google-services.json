@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "449030056210",
+    "firebase_url": "https://raits-d8e8d-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "raits-d8e8d",
+    "storage_bucket": "raits-d8e8d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:449030056210:android:fa5a8127bc7c0ba0a0abcb",
+        "android_client_info": {
+          "package_name": "com.example.kodutoo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "449030056210-6qkvfchj4k3j8ntu4umqfs09msbkeg39.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXuMjwtDqPiGQDnU42WsbxmQxXbt1Cs9g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "449030056210-6qkvfchj4k3j8ntu4umqfs09msbkeg39.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
